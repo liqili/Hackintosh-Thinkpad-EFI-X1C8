@@ -49,7 +49,7 @@ Ventura 13.7.8 (build 22H730) is the last Ventura update. Apple released it on 2
    - `ROM`: the Wi-Fi MAC address, written without colons (find it later with `ifconfig en0 | grep ether`).
 
    Enter the serial at [checkcoverage.apple.com](https://checkcoverage.apple.com/). You want Apple to say it can't check the coverage; if it finds a real Mac, make a new serial and MLB.
-5. **Country for AirDrop:** `boot-args` has `itlwm_cc=DE`, the country of the router this EFI was tested with. Set it to the country your router advertises, or remove it: without it, the driver reports the joined router's own country, as Apple's Macs do.
+5. **Country for AirDrop:** the driver reports the country of the router you're joined to, as Apple's Macs do, so AirDrop picks the same channel as your iPhone and other Macs. To force a country, add `itlwm_cc=XX` to `boot-args` (for example `itlwm_cc=DE`).
 
 ## After installing
 
@@ -59,7 +59,6 @@ Ventura 13.7.8 (build 22H730) is the last Ventura update. Apple released it on 2
    - Make the CPUFriend data provider (7.6).
    - Replace the prebuilt SSDTs with ones SSDTTime makes from this laptop's own DSDT (5.3).
    - Turn off automatic macOS updates. Ventura gets no more updates, but Software Update will offer the newest Tahoe, which may not be on the allow-list.
-   - Once the laptop boots reliably, turn the logging down: `Misc → Debug → Target` back to 3 (or 0 for none), and `-v` out of `boot-args`. Writing the log file slows booting a little.
 
 ## What changed from EFI.1.0.7
 
@@ -71,12 +70,12 @@ Ventura 13.7.8 (build 22H730) is the last Ventura update. Apple released it on 2
 | iGPU | `0300C89B` (desktop UHD 630, display off) | `00009B3E`, `device-id` `9B3E0000`, backlight fix and smoother, and the community X1C8 EFI's HDMI connector patches |
 | Audio | `alcid=1` | `layout-id` 71 on `PciRoot(0x0)/Pci(0x1f,0x3)` |
 | Kernel quirks | `AppleCpuPmCfgLock` on, `PowerTimeoutKernelPanic` on | `AppleCpuPmCfgLock` off; `PowerTimeoutKernelPanic` **off**, because the AirDrop fork of itlwm says it slows AirDrop (on Tahoe and Sequoia; untested on Ventura). `AppleXcpmCfgLock` stays on |
-| `boot-args` | `agdpmod=pikera alcid=1 unfairgva=6` | `-v keepsyms=1 debug=0x100 -btleadv itlwm_cc=DE` |
+| `boot-args` | `agdpmod=pikera alcid=1 unfairgva=6` | `-btleadv` (for BTLEAdvFixup). To debug a boot, add `-v keepsyms=1 debug=0x100` |
 | NVRAM | | Added `bluetoothExternalDongleFailed` and `bluetoothInternalControllerInfo`, which BlueToolFixup needs for Intel Bluetooth |
 | SMBIOS | `iMac20,1` with the desktop's serial | `MacBookPro16,2`, with the serial, MLB, UUID and ROM left empty for you to fill in. Ventura and Tahoe both support it, so it can stay when you move to Tahoe |
 | `SecureBootModel` | Default | Default, as before and as in the community X1C8 EFI. Switch to Disabled only when you move to Tahoe and use `revpatch=sbvmm` |
 | Picker | OpenCanopy, GoldenGate theme, `UIScale` 2 | Same theme, `UIScale` 0 (automatic), `GopPassThrough` off |
-| Debug | Off | `AppleDebug` and `ApplePanic` on, `Target` 67: OpenCore shows its log on screen and writes it to `opencore-YYYY-MM-DD-HHMMSS.txt` in the root of the disk it booted from. With the RELEASE build that's warnings and errors only |
+| Debug | Off | Off: `AppleDebug` and `ApplePanic` off, `Target` 3 (warnings and errors on screen, no log file). To debug a boot, set `Target` to 67, which also writes `opencore-YYYY-MM-DD-HHMMSS.txt` to the root of the boot disk |
 
 ## Kexts, in load order
 
