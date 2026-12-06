@@ -67,7 +67,7 @@ Ventura 13.7.8 (build 22H730) is the last Ventura update. Apple released it on 2
 | `BOOT/BOOTx64.efi` | GRUB, running a PCIe power script for the desktop | OpenCore 1.0.7's own `BOOTx64.efi` |
 | ACPI | SSDT-PLUG, SSDT-EC, SSDT-AWAC, SSDT-USBX (off), SSDT-USB-Reset (off), SSDT-RHUB | SSDT-PLUG-DRTNIA, SSDT-AWAC, SSDT-USBX, SSDT-PNLF, SSDT-XOSI with the `_OSI → XOSI` patch. **SSDT-EC is gone:** the ThinkPad's own controller is already named `EC`, so a fake one would clash |
 | Booter quirks | Desktop set (`EnableWriteUnprotector` on, `RebuildAppleMemoryMap` and `SetupVirtualMap` off) | Dortania's Comet Lake laptop set: `RebuildAppleMemoryMap`, `SetupVirtualMap`, `SyncRuntimePermissions` and `ProtectUefiServices` on, `EnableWriteUnprotector` off |
-| iGPU | `0300C89B` (desktop UHD 630, display off) | `00009B3E`, `device-id` `9B3E0000`, backlight fix and smoother, and the community X1C8 EFI's HDMI connector patches |
+| iGPU | `0300C89B` (desktop UHD 630, display off) | `0900A53E` with `device-id` `C89B0000`, as the community X1C8 EFI's README gives them; no connector patches. `complete-modeset`: without it, the built-in screen loses its picture (the backlight stays on) when an external display connects over USB-C, and stays dark until reboot. `enable-backlight-registers-alternative-fix` and `enable-backlight-smoother`: on 13.4 and later the older `enable-backlight-registers-fix` does nothing, and the smoother needs the alternative fix |
 | Audio | `alcid=1` | `layout-id` 71 on `PciRoot(0x0)/Pci(0x1f,0x3)` |
 | Kernel quirks | `AppleCpuPmCfgLock` on, `PowerTimeoutKernelPanic` on | `AppleCpuPmCfgLock` off; `PowerTimeoutKernelPanic` **off**, because the AirDrop fork of itlwm says it slows AirDrop (on Tahoe and Sequoia; untested on Ventura). `AppleXcpmCfgLock` stays on |
 | `boot-args` | `agdpmod=pikera alcid=1 unfairgva=6` | `-btleadv` (for BTLEAdvFixup). To debug a boot, add `-v keepsyms=1 debug=0x100` |
@@ -116,4 +116,5 @@ The OpenCore files (`OpenCore.efi`, drivers, tools) are byte-identical to the of
   - If the touchpad is dead, check the `_OSI → XOSI` patch and SSDT-XOSI first.
   - If brightness doesn't change, check SSDT-PNLF.
   - If `sysctl machdep.xcpm.mode` doesn't print 1, check SSDT-PLUG-DRTNIA.
-- **Values copied from one community X1C8 EFI:** layout 71 and the HDMI connector patch. If there's no sound, try layout 11, then 21.
+- **Values copied from one community X1C8 EFI:** layout 71, and the iGPU's `0900A53E` and `C89B0000` from its README. If there's no sound, try layout 11, then 21.
+- **External displays have been tested only over USB-C**, through a dock to a 2560×1440 monitor. The HDMI port is untested.
