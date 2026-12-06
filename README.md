@@ -13,7 +13,9 @@ Checked on one X1C8 (AX201) running 13.7.8:
 - **AirDrop:** from the X1C8 to an iMac on 13.7.8.
 - **External display over USB-C:** a 2560×1440 monitor through a dock.
 - **Sleep and wake:** including a timed wake (`pmset relative wake`).
-- **Keyboard.**
+- **Audio:** layout 71.
+- **Input:** keyboard, trackpad, TrackPoint and brightness keys.
+- **Webcam.**
 
 ## What doesn't work
 
@@ -24,8 +26,6 @@ Checked on one X1C8 (AX201) running 13.7.8:
 
 ## Not checked
 
-- Audio (layout 71; if there's no sound, try 11, then 21).
-- Trackpad and TrackPoint, brightness keys, and the webcam.
 - The HDMI port.
 - Thunderbolt devices plugged in after boot.
 - Battery life.
