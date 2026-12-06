@@ -1,0 +1,10 @@
+# macOS metadata, including the ._ files a FAT32 stick collects
+.DS_Store
+._*
+.Spotlight-V100/
+.Trashes/
+.fseventsd/
+# OpenCore boot logs and local backups: they can carry serial numbers
+opencore-*.txt
+*.bak
+Kexts-backup/
