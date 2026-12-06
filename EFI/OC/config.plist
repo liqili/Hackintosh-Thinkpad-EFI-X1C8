@@ -262,15 +262,11 @@
 				<data>
 				CQClPg==
 				</data>
-				<key>complete-modeset</key>
-				<data>
-				AQAAAA==
-				</data>
 				<key>device-id</key>
 				<data>
 				yJsAAA==
 				</data>
-				<key>enable-backlight-registers-alternative-fix</key>
+				<key>enable-backlight-registers-fix</key>
 				<data>
 				AQAAAA==
 				</data>

@@ -1,120 +1,92 @@
 # EFI for the ThinkPad X1 Carbon Gen 8, macOS Ventura 13.7.8
 
-OpenCore 1.0.7. Built on 5 December 2026 from `EFI.1.0.7`, which came from a desktop (`iMac20,1`, Realtek 2.5G network card, AMD graphics). `EFI.1.0.7` itself wasn't changed.
+OpenCore 1.0.7 for an X1C8 with an Intel AX201, SMBIOS `MacBookPro16,2`. It passes `plutil -lint` and ocvalidate ("No issues found"). Serial numbers are left empty: make your own before booting (see "Set up").
 
-- **Runs on an X1C8** (Intel AX201) booted from a USB stick: Wi-Fi, Bluetooth, and AirDrop to an iMac on 13.7.8.
-- **Checked:** `plutil -lint` passes, and ocvalidate 1.0.7 reports "No issues found". Every file the config names is in the folder.
-- **No serial numbers:** `SystemSerialNumber`, `MLB`, `SystemUUID` and `ROM` are empty. Make your own before booting (see "Before the first boot").
-- Section numbers below refer to an X1C8 OpenCore guide that isn't part of this repository.
+## What works
 
-## What's here
+Checked on one X1C8 (AX201) running 13.7.8:
+
+- **Booting:** from a USB stick, or from the internal disk through another boot menu (see "Boot from the internal disk").
+- **Graphics:** acceleration, with the built-in screen lit at boot.
+- **Wi-Fi:** the AX201, with the AirDrop build of AirportItlwm.
+- **Bluetooth:** needs the included USB map.
+- **AirDrop:** from the X1C8 to an iMac on 13.7.8.
+- **External display over USB-C:** a 2560×1440 monitor through a dock.
+- **Sleep and wake:** including a timed wake (`pmset relative wake`).
+- **Keyboard.**
+
+## What doesn't work
+
+- **External display darkens the built-in screen.** Plugging a monitor in can make the built-in screen lose its picture (the backlight stays on) until the next reboot. WhateverGreen's `complete-modeset` fixes that, but then the built-in screen is black at every boot until a sleep and wake, so it's left out.
+- **No high refresh rates on external displays.** macOS rejects modes above the iGPU's 337 MHz pixel clock, so the 2560×1440 monitor runs at 59 Hz.
+- **No HiDPI ("Retina") sizes for a 2560×1440 monitor.** Don't run one-key-hidpi or similar scripts that write a display override with a modified EDID: they left the X1C8 with no desktop.
+- **"Power off Card" in the menu bar panics the Mac.** macOS shows the Thunderbolt controller as a removable card. Choosing "Power off Card" crashes the kernel (`IOThunderboltConnectionManager`). Hide the icon with ⌘-drag, and don't use it.
+
+## Not checked
+
+- Audio (layout 71; if there's no sound, try 11, then 21).
+- Trackpad and TrackPoint, brightness keys, and the webcam.
+- The HDMI port.
+- Thunderbolt devices plugged in after boot.
+- Battery life.
+
+## Set up
+
+1. **BIOS:** Sleep State Linux, Secure Boot off, VT-d off, CSM off.
+2. **6-core CPUs only** (i7-10710U, i7-10810U): in `Kernel → Emulate`, set `Cpuid1Data` to `EC060800000000000000000000000000` and `Cpuid1Mask` to `FFFFFFFF000000000000000000000000`.
+3. **SMBIOS:** under `PlatformInfo → Generic`, fill in the four empty values:
+   - `SystemSerialNumber` and `MLB`: `Utilities/macserial/macserial -m MacBookPro16,2 -g -n 1`. Check the serial at [checkcoverage.apple.com](https://checkcoverage.apple.com/): you want "unable to check coverage".
+   - `SystemUUID`: from `uuidgen`.
+   - `ROM`: the Wi-Fi MAC address without colons.
+4. **USB stick:** FAT32 with a GUID partition map. Copy this folder's `EFI` and a Ventura recovery to it:
+   ```bash
+   cd Utilities/macrecovery && python3 macrecovery.py -b Mac-B4831CEBD52A0C4C -m 00000000000000000 download
+   ```
+   Copy the `com.apple.recovery.boot` folder it makes to the stick's root.
+5. **AirDrop:** keep `-btleadv` in `boot-args`, and keep `AirportItlwm.kext` and `BTLEAdvFixup.kext` together (both from [liqili/itlwm](https://github.com/liqili/itlwm), branch `awdl-airdrop`).
+6. **Turn off automatic updates.** Software Update offers Tahoe, which may not work with this EFI.
+
+To debug a boot, add `-v keepsyms=1 debug=0x100` to `boot-args`, and set `Misc → Debug → Target` to 67 for a log file on the boot disk.
+
+## Boot from the internal disk
+
+Copy `EFI/OC` to the internal disk's EFI partition next to the other systems' folders, without replacing anything there. Then add an entry for `EFI/OC/OpenCore.efi` to the boot menu you already use. For systemd-boot (Pop!_OS), that's a file `loader/entries/macos-opencore.conf`:
 
 ```
-Hackintosh-Thinkpad-EFI-X1C8
-├── EFI/          copy this to the USB stick (later, to the laptop's EFI partition)
-│   ├── BOOT/BOOTx64.efi
-│   └── OC/       OpenCore.efi, config.plist, ACPI, Drivers, Kexts, Tools, Resources
-└── Utilities/    from OpenCore 1.0.7: macrecovery, ocvalidate, macserial (they stay off the stick)
+title   macOS (OpenCore)
+efi     /EFI/OC/OpenCore.efi
 ```
 
-## Make the USB stick
-
-1. Format the stick as FAT32 with a GUID partition map (section 4).
-2. Download the Ventura recovery. The board ID comes from OpenCore's own `recovery_urls.txt`:
-   ```bash
-   cd Utilities/macrecovery
-   ```
-   ```bash
-   python3 macrecovery.py -b Mac-B4831CEBD52A0C4C -m 00000000000000000 download
-   ```
-3. Copy two things to the stick's root: the `com.apple.recovery.boot` folder it made, and this folder's `EFI`.
-
-Ventura 13.7.8 (build 22H730) is the last Ventura update. Apple released it on 20 August 2025 and hasn't released another since. Recovery therefore installs exactly the build your AirDrop allow-list has.
-
-## Before the first boot
-
-1. **The BIOS:** use the settings from section 3: Sleep State Linux, Secure Boot off, VT-d off, CSM off, and so on.
-2. **Only for the 6-core i7-10710U or i7-10810U:** in `Kernel → Emulate` set:
-   - `Cpuid1Data` to `EC060800000000000000000000000000`
-   - `Cpuid1Mask` to `FFFFFFFF000000000000000000000000`
-
-   The 4-core i5 and i7 chips need nothing.
-3. **Keyboard language:** `prev-lang:kbd` is set to `en-US:0`. The desktop EFI had it set to `ru-RU:252`.
-4. **Make your own SMBIOS.** Under `PlatformInfo → Generic`, fill in the four empty values:
-   - `SystemSerialNumber` and `MLB`, from macserial for `MacBookPro16,2`:
-     ```bash
-     Utilities/macserial/macserial -m MacBookPro16,2 -g -n 1
-     ```
-   - `SystemUUID`, from `uuidgen`.
-   - `ROM`: the Wi-Fi MAC address, written without colons (find it later with `ifconfig en0 | grep ether`).
-
-   Enter the serial at [checkcoverage.apple.com](https://checkcoverage.apple.com/). You want Apple to say it can't check the coverage; if it finds a real Mac, make a new serial and MLB.
-5. **Country for AirDrop:** the driver reports the country of the router you're joined to, as Apple's Macs do, so AirDrop picks the same channel as your iPhone and other Macs. To force a country, add `itlwm_cc=XX` to `boot-args` (for example `itlwm_cc=DE`).
-
-## After installing
-
-1. **AirDrop:** `AirportItlwm.kext` and `BTLEAdvFixup.kext` are a pair, built together from [liqili/itlwm](https://github.com/liqili/itlwm), branch `awdl-airdrop`. Keep `-btleadv` in `boot-args`. Section 6 lists the checks.
-2. **Copy `EFI` to the internal disk's EFI partition** (section 7.1). Keep the stick as a rescue disk.
-3. **Later, still on the laptop:**
-   - Make the CPUFriend data provider (7.6).
-   - Replace the prebuilt SSDTs with ones SSDTTime makes from this laptop's own DSDT (5.3).
-   - Turn off automatic macOS updates. Ventura gets no more updates, but Software Update will offer the newest Tahoe, which may not be on the allow-list.
-
-## What changed from EFI.1.0.7
-
-| Area | EFI.1.0.7 (desktop) | Now (X1C8) |
-| --- | --- | --- |
-| `BOOT/BOOTx64.efi` | GRUB, running a PCIe power script for the desktop | OpenCore 1.0.7's own `BOOTx64.efi` |
-| ACPI | SSDT-PLUG, SSDT-EC, SSDT-AWAC, SSDT-USBX (off), SSDT-USB-Reset (off), SSDT-RHUB | SSDT-PLUG-DRTNIA, SSDT-AWAC, SSDT-USBX, SSDT-PNLF, SSDT-XOSI with the `_OSI → XOSI` patch. **SSDT-EC is gone:** the ThinkPad's own controller is already named `EC`, so a fake one would clash |
-| Booter quirks | Desktop set (`EnableWriteUnprotector` on, `RebuildAppleMemoryMap` and `SetupVirtualMap` off) | Dortania's Comet Lake laptop set: `RebuildAppleMemoryMap`, `SetupVirtualMap`, `SyncRuntimePermissions` and `ProtectUefiServices` on, `EnableWriteUnprotector` off |
-| iGPU | `0300C89B` (desktop UHD 630, display off) | `0900A53E` with `device-id` `C89B0000`, as the community X1C8 EFI's README gives them; no connector patches. `complete-modeset`: without it, the built-in screen loses its picture (the backlight stays on) when an external display connects over USB-C, and stays dark until reboot. `enable-backlight-registers-alternative-fix` and `enable-backlight-smoother`: on 13.4 and later the older `enable-backlight-registers-fix` does nothing, and the smoother needs the alternative fix |
-| Audio | `alcid=1` | `layout-id` 71 on `PciRoot(0x0)/Pci(0x1f,0x3)` |
-| Kernel quirks | `AppleCpuPmCfgLock` on, `PowerTimeoutKernelPanic` on | `AppleCpuPmCfgLock` off; `PowerTimeoutKernelPanic` **off**, because the AirDrop fork of itlwm says it slows AirDrop (on Tahoe and Sequoia; untested on Ventura). `AppleXcpmCfgLock` stays on |
-| `boot-args` | `agdpmod=pikera alcid=1 unfairgva=6` | `-btleadv` (for BTLEAdvFixup). To debug a boot, add `-v keepsyms=1 debug=0x100` |
-| NVRAM | | Added `bluetoothExternalDongleFailed` and `bluetoothInternalControllerInfo`, which BlueToolFixup needs for Intel Bluetooth |
-| SMBIOS | `iMac20,1` with the desktop's serial | `MacBookPro16,2`, with the serial, MLB, UUID and ROM left empty for you to fill in. Ventura and Tahoe both support it, so it can stay when you move to Tahoe |
-| `SecureBootModel` | Default | Default, as before and as in the community X1C8 EFI. Switch to Disabled only when you move to Tahoe and use `revpatch=sbvmm` |
-| Picker | OpenCanopy, GoldenGate theme, `UIScale` 2 | Same theme, `UIScale` 0 (automatic), `GopPassThrough` off |
-| Debug | Off | Off: `AppleDebug` and `ApplePanic` off, `Target` 3 (warnings and errors on screen, no log file). To debug a boot, set `Target` to 67, which also writes `opencore-YYYY-MM-DD-HHMMSS.txt` to the root of the boot disk |
+`LauncherOption` is `Disabled`, so OpenCore never adds itself to the firmware's boot order. Keep the USB stick as a rescue disk.
 
 ## Kexts, in load order
 
 | Kext | Version | Source |
 | --- | --- | --- |
-| Lilu | 1.7.2 | from EFI.1.0.7 |
-| VirtualSMC, SMCProcessor, SMCBatteryManager | 1.3.8 | [acidanthera/VirtualSMC](https://github.com/acidanthera/VirtualSMC/releases) (was 1.3.7 without the plugins) |
-| WhateverGreen | 1.7.0 | from EFI.1.0.7 |
-| AppleALC | 1.9.7 | from EFI.1.0.7 |
+| Lilu | 1.7.2 | from the desktop EFI this one started from (EFI.1.0.7) |
+| VirtualSMC, SMCProcessor, SMCBatteryManager | 1.3.8 | [acidanthera/VirtualSMC](https://github.com/acidanthera/VirtualSMC/releases) |
+| WhateverGreen | 1.7.0 | from the desktop EFI this one started from (EFI.1.0.7) |
+| AppleALC | 1.9.7 | from the desktop EFI this one started from (EFI.1.0.7) |
 | ECEnabler | 1.0.6 | [averycblack/ECEnabler](https://github.com/averycblack/ECEnabler/releases) |
-| NVMeFix | 1.1.3 | from EFI.1.0.7 |
+| NVMeFix | 1.1.3 | from the desktop EFI this one started from (EFI.1.0.7) |
 | BrightnessKeys | 1.0.3 | [acidanthera/BrightnessKeys](https://github.com/acidanthera/BrightnessKeys/releases) |
-| VoodooPS2Controller with Keyboard, Mouse, Trackpad (its VoodooInput off) | 2.3.7 | [acidanthera/VoodooPS2](https://github.com/acidanthera/VoodooPS2/releases) |
-| VoodooI2C (VoodooGPIO, VoodooI2CServices, VoodooInput), VoodooI2CHID | 2.9.1 | [VoodooI2C/VoodooI2C](https://github.com/VoodooI2C/VoodooI2C/releases) |
-| YogaSMC | 1.5.3 | [zhen-zen/YogaSMC](https://github.com/zhen-zen/YogaSMC/releases) (optional; for its settings pane, install `YogaSMC-App-Release.dmg` from the same page) |
-| IntelMausi | 1.0.8 | from EFI.1.0.7 |
-| IntelBluetoothFirmware | 2.4.0 | [OpenIntelWireless/IntelBluetoothFirmware](https://github.com/OpenIntelWireless/IntelBluetoothFirmware/releases). IntelBTPatcher left out on purpose: it clashes with BTLEAdvFixup |
+| VoodooPS2Controller (Keyboard, Mouse, Trackpad) | 2.3.7 | [acidanthera/VoodooPS2](https://github.com/acidanthera/VoodooPS2/releases) |
+| VoodooI2C, VoodooI2CHID | 2.9.1 | [VoodooI2C/VoodooI2C](https://github.com/VoodooI2C/VoodooI2C/releases) |
+| YogaSMC | 1.5.3 | [zhen-zen/YogaSMC](https://github.com/zhen-zen/YogaSMC/releases) |
+| IntelMausi | 1.0.8 | from the desktop EFI this one started from (EFI.1.0.7) |
+| IntelBluetoothFirmware | 2.4.0 | [OpenIntelWireless/IntelBluetoothFirmware](https://github.com/OpenIntelWireless/IntelBluetoothFirmware/releases) (IntelBTPatcher left out: it clashes with BTLEAdvFixup) |
 | BlueToolFixup | 2.7.2 | [acidanthera/BrcmPatchRAM](https://github.com/acidanthera/BrcmPatchRAM/releases) |
 | BTLEAdvFixup | 0.9.11 | [liqili/itlwm](https://github.com/liqili/itlwm), branch `awdl-airdrop` |
-| AirportItlwm | 2.4.0, Ventura build with AirDrop | [liqili/itlwm](https://github.com/liqili/itlwm), branch `awdl-airdrop`, commit `9e5abb5` |
-| USBMap | 1.0 | made for this laptop's ports; Bluetooth needs it |
+| AirportItlwm | 2.4.0, Ventura, all cards' firmware | [liqili/itlwm](https://github.com/liqili/itlwm), branch `awdl-airdrop`, commit `9e5abb5` |
+| USBMap | 1.0 | made for this laptop's ports |
 
-The OpenCore files (`OpenCore.efi`, drivers, tools) are byte-identical to the official 1.0.7 release. The release zips I downloaded matched GitHub's published SHA-256 where one exists (OpenCore, VirtualSMC, ECEnabler, BrcmPatchRAM); the rest matched in size. The three prebuilt SSDTs come from [dortania/Getting-Started-With-ACPI](https://github.com/dortania/Getting-Started-With-ACPI).
+## Graphics settings
 
-**Left out from EFI.1.0.7:**
-- Desktop hardware: `LucyRTL8125Ethernet`, `USBMap` (the desktop's ports), `USBWakeFixup`, `AppleALCU`, SSDT-EC, SSDT-RHUB, SSDT-USB-Reset.
-- The `grub` folder.
-- `OpenVariableRuntimeDxe`: emulated NVRAM, which the laptop doesn't need.
-- Most of the debugging tools.
+iGPU `PciRoot(0x0)/Pci(0x2,0x0)`: `AAPL,ig-platform-id` `0900A53E`, `device-id` `C89B0000`, `enable-backlight-registers-fix`, `enable-backlight-smoother`. No connector or memory patches. Changing `device-id` to `9B3E0000` together with `framebuffer-stolenmem` and `framebuffer-fbmem` left both screens black.
 
-## Watch out for
+## If something breaks
 
-- **The AirDrop build of AirportItlwm has run on one X1C8 only** (AX201, sending to an iMac).
-  - If Wi-Fi misbehaves, boot with `-itlawdloff` to rule out the AirDrop code.
-  - If Wi-Fi still doesn't work, use upstream AirportItlwm 2.3.0 for Ventura from [OpenIntelWireless/itlwm](https://github.com/OpenIntelWireless/itlwm/releases) instead.
-  - If Wi-Fi doesn't work in Recovery, use iPhone USB tethering or a USB Ethernet adapter for the install.
-- **The prebuilt SSDTs are generic.**
-  - If the touchpad is dead, check the `_OSI → XOSI` patch and SSDT-XOSI first.
-  - If brightness doesn't change, check SSDT-PNLF.
-  - If `sysctl machdep.xcpm.mode` doesn't print 1, check SSDT-PLUG-DRTNIA.
-- **Values copied from one community X1C8 EFI:** layout 71, and the iGPU's `0900A53E` and `C89B0000` from its README. If there's no sound, try layout 11, then 21.
-- **External displays have been tested only over USB-C**, through a dock to a 2560×1440 monitor. The HDMI port is untested.
+- **Wi-Fi:** boot with `-itlawdloff` to rule out the AirDrop code. If it still fails, use upstream AirportItlwm 2.3.0 for Ventura from [OpenIntelWireless/itlwm](https://github.com/OpenIntelWireless/itlwm/releases).
+- **Touchpad dead:** check the `_OSI → XOSI` patch and SSDT-XOSI.
+- **Brightness doesn't change:** check SSDT-PNLF.
+- **`sysctl machdep.xcpm.mode` isn't 1:** check SSDT-PLUG-DRTNIA.
